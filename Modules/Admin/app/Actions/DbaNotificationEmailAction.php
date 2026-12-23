@@ -37,7 +37,7 @@ class DbaNotificationEmailAction
 
             return true;
         } catch (\Throwable $exception) {
-            Log::error('DbaNotificationEmailAction: failed to send notification email.', [
+            Log::info('DbaNotificationEmailAction: failed to send notification email.', [
                 'recipient' => $recipient,
                 'subject' => $subject,
                 'context' => $context,

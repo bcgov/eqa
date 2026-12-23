@@ -1277,6 +1277,54 @@ class ApplicationProcessTest extends TestCase
         $this->viewApplication($id)->assertJsonPath('props.canAppeal', false);
     }
 
+    public function test_records_who_created_and_modified_each_record_and_who_took_each_application_step(): void
+    {
+        $institution = 'inst@process.example (BCeID)';
+        $ministry = 'staff@process.example (IDIR)';
+
+        $id = $this->submittedApplication();
+        $application = $this->application($id);
+        $this->assertSame($institution, $application->created_by);
+        $this->assertSame($institution, $application->updated_by);
+        $this->assertSame($institution, $this->invoice($id, ApplicationFeeService::FEE_APPLICATION_NEW)->created_by);
+
+        $this->advance($id, 'record_payment', ['payment_method' => 'EFT'])->assertSessionHas('success');
+        $this->advance($id, 'confirm_payment')->assertSessionHas('success');
+        $this->asMinistry()->put("/admin/applications/{$id}", ['receipt_confirmation' => true, 'ready_for_review' => true]);
+        $this->assertSame($ministry, $this->application($id)->updated_by);
+        $this->assertSame($ministry, $this->invoice($id, ApplicationFeeService::FEE_APPLICATION_NEW)->updated_by);
+
+        $this->asMinistry()->put('/admin/institutions/'.self::INSTITUTION, ['name' => 'Process College', 'total_enrolment' => 50]);
+        $this->assertSame($ministry, $this->institution()->updated_by);
+        $this->asMinistry()->post('/admin/institutions/'.self::INSTITUTION.'/dbas', ['name' => 'Process Academy']);
+        $this->assertSame($ministry, DB::table('dbas')->where('name', 'Process Academy')->value('created_by'));
+
+        $events = DB::table('application_events')->where('application_crm_id', $id)->orderBy('id')->get();
+        $this->assertSame([
+            [$institution, 'Started application', null, 'Draft'],
+            [$institution, 'Submitted application', 'Draft', 'Application Fee Required'],
+            [$ministry, 'Recorded application fee payment', null, null],
+            [$ministry, 'Recorded application fee payment', 'Application Fee Required', 'Fee Payment Received'],
+            [$ministry, 'Confirmed application fee payment', 'Fee Payment Received', 'Pending Review'],
+            [$ministry, 'Edited application details', null, null],
+        ], $events->map(fn (object $e): array => [$e->actor, $e->action, $e->from_status, $e->to_status])->all());
+        $this->assertSame(['fees_payment_received' => [false, true]], json_decode($events[2]->changes, true));
+        $this->assertSame(['receipt_confirmation' => [false, true], 'ready_for_review' => [false, true]], json_decode($events->last()->changes, true));
+
+        // Scheduled jobs are recorded as the system.
+        $draft = $this->applicationAt('draft', ['status' => 'Draft', 'completion_due_date' => $this->vancouverDate(-1)]);
+        $this->artisan('eqa:enforce-deadlines')->assertSuccessful();
+        $expired = DB::table('application_events')->where('application_crm_id', $draft)->orderByDesc('id')->first();
+        $this->assertSame(['System (scheduled job)', 'Daily deadline job', 'Draft', 'Expired'], [$expired->actor, $expired->action, $expired->from_status, $expired->to_status]);
+        $this->assertSame('System (scheduled job)', $this->application($draft)->updated_by);
+
+        $version = (string) app(\App\Http\Middleware\HandleInertiaRequests::class)->version(request());
+        $this->asMinistry()->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => $version])
+            ->get("/admin/applications/{$id}")->assertOk()
+            ->assertJsonPath('props.application.created_by', $institution)
+            ->assertJsonPath('props.history.2.actor', $ministry);
+    }
+
     public function test_institution_sees_and_resubmits_an_application_returned_for_additional_information(): void
     {
         $id = $this->applicationAt('under_review');

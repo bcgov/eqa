@@ -89,7 +89,7 @@ class InstitutionNotificationEmailObserver
                 }
             );
         } catch (\Throwable $exception) {
-            Log::error('InstitutionNotificationEmailObserver: failed to send notification email.', [
+            Log::info('InstitutionNotificationEmailObserver: failed to send notification email.', [
                 'institution_id' => $institution->getKey(),
                 'event' => $event,
                 'error' => $exception->getMessage(),

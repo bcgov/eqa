@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Services\ExpressPayService;
+use App\Support\AuditActor;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +35,7 @@ class ReconcileExpressPayCommand extends Command
             ->where('hash_expires_at', '<=', Carbon::now())
             ->lazyById()
             ->each(function (object $transaction) use ($expressPay, &$counts): void {
-                $status = $expressPay->reconcile($transaction);
+                $status = AuditActor::during('Paid online (confirmed by the Express Pay reconciliation job)', fn (): string => $expressPay->reconcile($transaction), 'System (scheduled job)');
                 $counts[$status] = ($counts[$status] ?? 0) + 1;
             });
 

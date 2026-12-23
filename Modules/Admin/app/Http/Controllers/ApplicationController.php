@@ -9,6 +9,7 @@ use App\Services\ExpressPayService;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Admin\Models\Application;
@@ -79,6 +80,9 @@ class ApplicationController extends Controller
             'adminFeeQuote' => app(ApplicationFeeService::class)->adminFeeQuote(DB::table('applications')->where('crm_id', $crmId)->first()),
             'defaultChangesDueDate' => app(ApplicationFeeService::class)->defaultChangesDueDate(),
             'deadlines' => app(ApplicationFeeService::class)->deadlines(DB::table('applications')->where('crm_id', $crmId)->first()),
+            'history' => Schema::hasTable('application_events')
+                ? DB::table('application_events')->where('application_crm_id', $crmId)->orderBy('id')->get()
+                : collect(),
             'campusLocations' => app(ApplicationProfileService::class)->campusLocations($crmId),
             'previousNames' => app(ApplicationProfileService::class)->previousNames($crmId),
             'websiteCompliance' => app(WebsiteComplianceService::class)->copy($crmId),

@@ -114,7 +114,7 @@ class BceidService
 
     private function fail(string $message, array $context = []): never
     {
-        Log::error('BCeID lookup failed: '.$message, $context);
+        Log::info('BCeID lookup failed: '.$message, $context);
 
         throw new RuntimeException($message);
     }

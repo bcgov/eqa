@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Support\AuditActor;
 use Illuminate\Console\Command;
 use Modules\Admin\Services\ApplicationFeeService;
 
@@ -15,7 +16,7 @@ class EnforceApplicationDeadlinesCommand extends Command
 
     public function handle(ApplicationFeeService $fees): int
     {
-        $counts = $fees->enforceDeadlines();
+        $counts = AuditActor::during('Daily deadline job', fn (): array => $fees->enforceDeadlines(), 'System (scheduled job)');
 
         $this->info(sprintf(
             'Deadlines enforced — admin fee expired: %d, change requests awaiting expiry confirmation: %d, appeals lapsed: %d, incomplete applications expired: %d, completion reminders sent: %d.',

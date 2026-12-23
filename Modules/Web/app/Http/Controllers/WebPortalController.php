@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\ExpressPayService;
+use App\Support\AuditActor;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -638,6 +639,7 @@ class WebPortalController extends Controller
             $amount = 0.0;
         }
         $crmId = (string) Str::uuid();
+        AuditActor::setAction('Started application');
 
         // Saved as a Draft; the application fee is invoiced once it is submitted.
         DB::transaction(function () use ($data, $crmId, $reference, $institution, $amount, $previousNames, $campusLocations, $compliance, $checklist, $complianceAnswers, $fees): void {
@@ -685,6 +687,7 @@ class WebPortalController extends Controller
     public function update(Request $request, string $crmId): RedirectResponse
     {
         $application = $this->ownApplication($request, $crmId);
+        AuditActor::setAction('Saved application');
         abort_unless(app(ApplicationFeeService::class)->editableByInstitution($application), 403);
 
         $compliance = app(WebsiteComplianceService::class);
@@ -738,6 +741,7 @@ class WebPortalController extends Controller
         $crmId = (string) $application->crm_id;
         $fees = app(ApplicationFeeService::class);
         $firstSubmission = $fees->awaitingSubmission($application);
+        AuditActor::setAction($firstSubmission ? 'Submitted application' : 'Resubmitted application with additional information');
         $fees->submit($application);
 
         $message = 'Application '.$application->reference.' submitted.';
@@ -758,6 +762,7 @@ class WebPortalController extends Controller
             return redirect('/web/applications/'.$crmId)->with('error', 'This decision can no longer be appealed.');
         }
 
+        AuditActor::setAction('Appealed decision');
         $invoice = $fees->openAppeal($application);
         if ($invoice->invoice_status === 'Paid') {
             return redirect('/web/applications/'.$crmId)

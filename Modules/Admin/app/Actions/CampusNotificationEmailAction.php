@@ -52,7 +52,7 @@ class CampusNotificationEmailAction
 
             return true;
         } catch (\Throwable $e) {
-            Log::error('CampusNotificationEmailAction: failed to send notification email.', [
+            Log::info('CampusNotificationEmailAction: failed to send notification email.', [
                 'to' => $to,
                 'subject' => $subject,
                 'error' => $e->getMessage(),

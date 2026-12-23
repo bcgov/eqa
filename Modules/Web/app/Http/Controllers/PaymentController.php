@@ -7,6 +7,7 @@ namespace Modules\Web\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Services\ExpressPayService;
 use App\Services\InvoicePdf;
+use App\Support\AuditActor;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -141,7 +142,7 @@ class PaymentController extends Controller
         $rawQuery = (string) $request->server('QUERY_STRING', '');
         $signedRedirect = $this->expressPay->verifiedRedirect($rawQuery);
 
-        Log::error('Express Pay receipt redirect received.', [
+        Log::info('Express Pay receipt redirect received.', [
             'order_number' => $orderNumber,
             'session_order' => $sessionOrder,
             'has_hash' => str_contains($rawQuery, '&hashValue='),
@@ -154,17 +155,18 @@ class PaymentController extends Controller
             : null;
 
         if ($transaction === null) {
-            Log::error('Express Pay receipt redirect for an unknown order.', ['order_number' => $orderNumber]);
+            Log::info('Express Pay receipt redirect for an unknown order.', ['order_number' => $orderNumber]);
 
             return redirect('/web/invoices')->with('error', 'We could not find that payment. If you were charged, please contact EQA@gov.bc.ca.');
         }
 
         // The redirect's query string can be altered by the user, so confirm with Worldline directly;
         // the redirect itself is only trusted when its hashValue verifies.
+        AuditActor::setAction('Paid online (BC Express Pay)');
         $status = $this->expressPay->reconcile($transaction, $signedRedirect);
         $returnTo = $transaction->application_crm_id ? '/web/applications/'.$transaction->application_crm_id : '/web/invoices';
 
-        Log::error('Express Pay receipt outcome.', ['order_number' => $transaction->order_number, 'status' => $status]);
+        Log::info('Express Pay receipt outcome.', ['order_number' => $transaction->order_number, 'status' => $status]);
 
         if ($transaction->institution_crm_id !== $request->session()->get('portal_institution')) {
             return redirect('/web/invoices')->with('success', 'Your payment response has been received.');

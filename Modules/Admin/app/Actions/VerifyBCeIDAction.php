@@ -44,7 +44,7 @@ class VerifyBCeIDAction
                     : 'BCeID could not be verified.',
             ];
         } catch (\Throwable $e) {
-            Log::error('VerifyBCeIDAction failed: ' . $e->getMessage(), [
+            Log::info('VerifyBCeIDAction failed: ' . $e->getMessage(), [
                 'bceid' => $bceid,
                 'exception' => $e,
             ]);

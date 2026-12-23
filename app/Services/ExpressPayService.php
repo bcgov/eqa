@@ -149,7 +149,7 @@ class ExpressPayService
 
         if ($redirect !== null && ($ambiguous || $redirectOnlyApproval)) {
             if ($redirectOnlyApproval) {
-                Log::error('Express Pay query did not report the approval in the signed receipt redirect; using the redirect.', [
+                Log::info('Express Pay query did not report the approval in the signed receipt redirect; using the redirect.', [
                     'order_number' => $transaction->order_number,
                     'query' => $response !== null ? self::loggable($response) : null,
                 ]);
@@ -176,7 +176,7 @@ class ExpressPayService
         $signed = substr($rawQuery, 0, $pos);
         $given = strtolower(explode('&', substr($rawQuery, $pos + 11))[0]);
         if (! hash_equals(md5($signed.config('services.expresspay.hash_key')), $given)) {
-            Log::error('Express Pay receipt redirect failed hash validation.');
+            Log::info('Express Pay receipt redirect failed hash validation.');
 
             return null;
         }
@@ -259,13 +259,13 @@ class ExpressPayService
         try {
             $response = Http::timeout(30)->get(config('services.expresspay.query_url').'?'.$query);
         } catch (ConnectionException $e) {
-            Log::error('Express Pay query could not reach the gateway.', ['order_number' => $orderNumber, 'error' => $e->getMessage()]);
+            Log::info('Express Pay query could not reach the gateway.', ['order_number' => $orderNumber, 'error' => $e->getMessage()]);
 
             return null;
         }
 
         if (! $response->successful()) {
-            Log::error('Express Pay query failed.', [
+            Log::info('Express Pay query failed.', [
                 'order_number' => $orderNumber,
                 'status' => $response->status(),
                 'body' => mb_substr(strip_tags($response->body()), 0, 500),
@@ -276,7 +276,7 @@ class ExpressPayService
 
         parse_str(trim($response->body()), $parsed);
 
-        Log::error('Express Pay query response.', [
+        Log::info('Express Pay query response.', [
             'order_number' => $orderNumber,
             'query_url' => config('services.expresspay.query_url'),
             'http_status' => $response->status(),
@@ -310,7 +310,7 @@ class ExpressPayService
         $status = $this->outcome($response, Carbon::parse($transaction->hash_expires_at));
 
         if ($status === self::APPROVED && abs((float) ($response['trnAmount'] ?? 0) - (float) $transaction->amount) >= 0.01) {
-            Log::error('Express Pay approved amount does not match the transaction.', [
+            Log::info('Express Pay approved amount does not match the transaction.', [
                 'order_number' => $transaction->order_number,
                 'expected' => $transaction->amount,
                 'trnAmount' => $response['trnAmount'] ?? null,
@@ -357,7 +357,7 @@ class ExpressPayService
             app(ApplicationFeeService::class)->invoicePaid((string) $transaction->invoice_crm_id);
         }
 
-        Log::error('Express Pay transaction settled.', [
+        Log::info('Express Pay transaction settled.', [
             'order_number' => $transaction->order_number,
             'invoice_crm_id' => $transaction->invoice_crm_id,
             'status' => $result,
@@ -377,7 +377,7 @@ class ExpressPayService
     {
         // A system/user error (e.g. bad hash) says nothing about the payment itself.
         if (! array_key_exists('trnApproved', $response) || in_array($response['errorType'] ?? 'N', ['S', 'U'], true)) {
-            Log::error('Express Pay returned an error response.', [
+            Log::info('Express Pay returned an error response.', [
                 'errorType' => $response['errorType'] ?? null,
                 'messageText' => $response['messageText'] ?? null,
             ]);
@@ -390,7 +390,7 @@ class ExpressPayService
         }
 
         if ((string) ($response['messageId'] ?? '') === '760') {
-            Log::error('Express Pay found more than one transaction for this order number; check the order number base per environment.', [
+            Log::info('Express Pay found more than one transaction for this order number; check the order number base per environment.', [
                 'trnOrderNumber' => $response['trnOrderNumber'] ?? null,
                 'messageText' => $response['messageText'] ?? null,
             ]);
@@ -418,7 +418,7 @@ class ExpressPayService
             return self::DECLINED;
         }
 
-        Log::error('Express Pay query returned an unrecognised response; leaving the transaction pending.', [
+        Log::info('Express Pay query returned an unrecognised response; leaving the transaction pending.', [
             'trnOrderNumber' => $response['trnOrderNumber'] ?? null,
             'messageId' => $response['messageId'] ?? null,
             'messageText' => $response['messageText'] ?? null,
@@ -444,14 +444,14 @@ class ExpressPayService
     {
         $invoice = DB::table('invoices')->where('crm_id', $transaction->invoice_crm_id)->lockForUpdate()->first();
         if ($invoice === null) {
-            Log::error('Express Pay approved a payment for a missing invoice.', ['order_number' => $transaction->order_number]);
+            Log::info('Express Pay approved a payment for a missing invoice.', ['order_number' => $transaction->order_number]);
 
             return;
         }
 
         $due = $this->amountDue($invoice);
         if ($due <= 0) {
-            Log::error('Express Pay payment received for an invoice with no balance; refund may be needed.', [
+            Log::info('Express Pay payment received for an invoice with no balance; refund may be needed.', [
                 'order_number' => $transaction->order_number,
                 'invoice_crm_id' => $invoice->crm_id,
             ]);

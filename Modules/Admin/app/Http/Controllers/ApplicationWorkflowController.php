@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Admin\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Support\AuditActor;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -56,6 +57,30 @@ class ApplicationWorkflowController extends Controller
         'appeal_payment' => ['confirm_appeal_fee' => 'appeal_review'],
         'appeal_review' => ['appeal_overturn' => 'admin_fee', 'appeal_uphold' => 'end'],
         'pending_expiry' => ['confirm_expiry' => 'end', 'extend_changes' => 'changes_requested'],
+    ];
+
+    /** How each ministry action is named on the application history. */
+    private const ACTION_LABELS = [
+        'record_payment' => 'Recorded application fee payment',
+        'confirm_payment' => 'Confirmed application fee payment',
+        'begin_review' => 'Began review',
+        'eligible' => 'Eligibility met: approve decision (administrative fee invoiced)',
+        'ineligible' => 'Eligibility not met',
+        'refer_suitability' => 'Referred to suitability review',
+        'request_changes' => 'Requested additional information',
+        'extend_changes' => 'Changed resubmission deadline',
+        'extend_completion' => 'Changed completion deadline',
+        'pass' => 'Suitability passed: approve decision (administrative fee invoiced)',
+        'fail' => 'Suitability failed: declined',
+        'record_reasons' => 'Recorded non-approval reasons',
+        'finalize' => 'Declined',
+        'confirm_admin_fee' => 'Recorded administrative fee payment',
+        'confirm_admin_payment' => 'Confirmed administrative fee payment',
+        'approve' => 'Approved',
+        'confirm_appeal_fee' => 'Recorded appeal fee payment',
+        'appeal_overturn' => 'Appeal overturned (administrative fee invoiced)',
+        'appeal_uphold' => 'Appeal upheld: declined',
+        'confirm_expiry' => 'Confirmed expiry',
     ];
 
     /**
@@ -126,6 +151,7 @@ class ApplicationWorkflowController extends Controller
                 ->with('error', 'Receipt can only be confirmed after the application fee is paid.');
         }
 
+        AuditActor::setAction('Edited application details');
         DB::table('applications')->where('crm_id', $crmId)->update($data);
 
         return back()->with('success', 'Application details saved.');
@@ -155,6 +181,7 @@ class ApplicationWorkflowController extends Controller
             return back()->with('error', 'That deadline does not apply at the current stage.');
         }
 
+        AuditActor::setAction('Changed '.lcfirst($deadline['label']).' by hand (Deadlines panel)');
         $fees->setDeadline($application, $data['deadline'], $data['date']);
         Log::info('Application deadline set by hand', [
             'application' => $application->reference, 'deadline' => $data['deadline'], 'from' => $deadline['date'], 'to' => $data['date'], 'by' => $request->user()?->email,
@@ -167,6 +194,7 @@ class ApplicationWorkflowController extends Controller
     /** Ministry Admin runs the daily deadline job now (same as the nightly run, for every application). */
     public function runDeadlines(Request $request): RedirectResponse
     {
+        AuditActor::setAction('Deadline checks run by hand');
         $counts = app(ApplicationFeeService::class)->enforceDeadlines();
         Log::info('Deadline checks run by hand', ['by' => $request->user()?->email, 'counts' => $counts]);
 
@@ -201,6 +229,10 @@ class ApplicationWorkflowController extends Controller
 
         $fees = app(ApplicationFeeService::class);
         $advanced = 'Application advanced to '.str_replace('_', ' ', $next).'.';
+        AuditActor::setAction(self::ACTION_LABELS[$action] ?? null);
+        if ($action === 'approve' && $request->boolean('compliance_order')) {
+            AuditActor::setAction('Approved under compliance order');
+        }
 
         switch ($action) {
             case 'request_changes':

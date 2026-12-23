@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { Head, Link, router, usePage } from '@inertiajs/vue3'
+import AuditStamp from '../../Components/AuditStamp.vue'
 
 const props = defineProps({
     invoice: { type: Object, default: () => ({}) },
@@ -48,6 +49,7 @@ function statusClass(s) {
         <div>
             <h1 class="font-mono text-2xl font-bold text-slate-800">{{ invoice.invoice_number }}</h1>
             <p class="mt-1 text-sm text-slate-500">Financial Summary · {{ invoice.institution_name }}</p>
+            <AuditStamp :record="invoice" />
         </div>
         <div class="flex items-center gap-3">
             <span class="rounded-full px-3 py-1 text-sm font-semibold" :class="statusClass(invoice.invoice_status)">{{ invoice.invoice_status || '—' }}</span>

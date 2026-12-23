@@ -1,6 +1,7 @@
 <script setup>
 import { Head, Link } from '@inertiajs/vue3'
 import { ref, computed } from 'vue'
+import { auditStamp } from '../../audit'
 
 const props = defineProps({
     dbas: { type: Array, default: () => [] },
@@ -36,6 +37,8 @@ const filtered = computed(() => {
                     <th class="px-3 py-2.5">Postal Code</th>
                     <th class="px-3 py-2.5">Website</th>
                     <th class="px-3 py-2.5">Status</th>
+                    <th class="px-3 py-2.5">Created By</th>
+                    <th class="px-3 py-2.5">Modified By</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -56,8 +59,10 @@ const filtered = computed(() => {
                     <td class="px-3 py-2">
                         <span class="rounded px-2 py-0.5 text-xs font-medium" :class="d.status === 'Active' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'">{{ d.status || '—' }}</span>
                     </td>
+                    <td class="px-3 py-2 text-xs text-slate-600">{{ auditStamp(d.created_by, d.created_at) }}</td>
+                    <td class="px-3 py-2 text-xs text-slate-600">{{ auditStamp(d.updated_by, d.updated_at) }}</td>
                 </tr>
-                <tr v-if="filtered.length === 0"><td colspan="8" class="px-3 py-8 text-center text-sm text-slate-400">No DBAs found.</td></tr>
+                <tr v-if="filtered.length === 0"><td colspan="10" class="px-3 py-8 text-center text-sm text-slate-400">No DBAs found.</td></tr>
             </tbody>
         </table>
     </div>

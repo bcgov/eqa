@@ -223,6 +223,7 @@ class InstitutionController extends Controller
         DB::table('institutions')->where('crm_id', $crmId)->update(['fee_exempt' => $exempt]);
 
         // Exemption is legislated by institution type, so whatever it still owes is waived too.
+        \App\Support\AuditActor::setAction('Fee waived: institution marked fee exempt');
         $counts = $exempt
             ? app(ApplicationFeeService::class)->waiveOutstandingInvoices($crmId)
             : ['waived' => 0, 'skipped' => 0];

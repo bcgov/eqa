@@ -5,6 +5,8 @@ import ManualPaymentForm from '../../Components/ManualPaymentForm.vue'
 import ApplicationLocationsSummary from '../../Components/ApplicationLocationsSummary.vue'
 import WebsiteComplianceSummary from '../../Components/WebsiteComplianceSummary.vue'
 import ApplicationDeadlines from '../../Components/ApplicationDeadlines.vue'
+import ApplicationHistory from '../../Components/ApplicationHistory.vue'
+import AuditStamp from '../../Components/AuditStamp.vue'
 import { affirmations } from '../../applicationAffirmations'
 
 const props = defineProps({
@@ -14,6 +16,7 @@ const props = defineProps({
     adminFeeQuote: { type: Object, default: () => ({ amount: 0, description: '' }) },
     defaultChangesDueDate: { type: String, default: '' },
     deadlines: { type: Array, default: () => [] },
+    history: { type: Array, default: () => [] },
     campusLocations: { type: Array, default: () => [] },
     previousNames: { type: Array, default: () => [] },
     websiteCompliance: { type: Array, default: () => [] },
@@ -85,7 +88,9 @@ const feeUnpaid = computed(() => ['draft', 'fee_required'].includes(stage.value)
 const inputClass = 'mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-slate-500 focus:outline-none'
 
 const a = props.application
-const form = useForm({
+// The page is reused after each action, so the edit form follows the saved application; otherwise
+// saving would write back stale values (e.g. untick Fees Payment Received after a payment).
+const formValues = (a) => ({
     receipt_confirmation: truthy(a.receipt_confirmation),
     fees_payment_received: truthy(a.fees_payment_received),
     ready_for_review: truthy(a.ready_for_review),
@@ -125,6 +130,11 @@ const form = useForm({
     affirm_written_permission: truthy(a.affirm_written_permission),
     affirm_authorized: truthy(a.affirm_authorized),
     representative_signature: a.representative_signature ?? '',
+})
+const form = useForm(formValues(props.application))
+watch(() => props.application, (application) => {
+    form.defaults(formValues(application))
+    form.reset()
 })
 
 const dateFields = ['review_completion_date', 'suitability_review_date', 'resubmission_date', 'approved_date', 'designation_expiry', 'not_approved_date', 'eligibility']
@@ -176,6 +186,7 @@ const btn = 'rounded-md px-4 py-2 text-sm font-semibold text-white shadow-sm dis
                 <Link v-if="application.institution_crm_id" :href="`/admin/institutions/${application.institution_crm_id}`" class="text-indigo-600 hover:underline">{{ application.institution_name }}</Link>
                 <span v-else>{{ application.institution_name }}</span>
             </p>
+            <AuditStamp :record="application" />
         </div>
         <span class="rounded-full px-3 py-1 text-sm font-semibold" :class="statusClass">{{ application.status || '—' }}</span>
     </div>
@@ -388,6 +399,8 @@ const btn = 'rounded-md px-4 py-2 text-sm font-semibold text-white shadow-sm dis
             Process complete — {{ application.status }}.
         </div>
     </div>
+
+    <ApplicationHistory :events="history" />
 
     <!-- Editable application details (ministry edits the fields while pending approval) -->
     <form @submit.prevent="save" class="mt-6 space-y-6">

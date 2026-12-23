@@ -54,7 +54,7 @@ class InstitutionNotificationEmailAction
 
             return true;
         } catch (Throwable $exception) {
-            Log::error('InstitutionNotificationEmailAction: failed to send notification email.', [
+            Log::info('InstitutionNotificationEmailAction: failed to send notification email.', [
                 'institution_id' => $institution->getKey(),
                 'recipients' => $recipients,
                 'exception' => $exception->getMessage(),

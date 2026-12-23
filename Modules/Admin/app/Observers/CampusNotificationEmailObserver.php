@@ -61,7 +61,7 @@ class CampusNotificationEmailObserver
                 }
             );
         } catch (\Throwable $e) {
-            Log::error('CampusNotificationEmailObserver: failed to send notification email.', [
+            Log::info('CampusNotificationEmailObserver: failed to send notification email.', [
                 'model' => get_class($model),
                 'id' => $model->getKey ?? null,
                 'event' => $event,

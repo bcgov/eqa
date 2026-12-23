@@ -83,7 +83,7 @@ class DbaNotificationEmailObserver
                 }
             );
         } catch (\Throwable $exception) {
-            Log::error('DbaNotificationEmailObserver: failed to send notification email', [
+            Log::info('DbaNotificationEmailObserver: failed to send notification email', [
                 'id' => $dbaNotification->getKey(),
                 'event' => $event,
                 'error' => $exception->getMessage(),
