@@ -160,6 +160,7 @@ const pageRange = computed(() => {
                                     <tr>
                                         <th v-if="!isPrevious" scope="col" class="w-32 px-2 py-2 font-semibold">DLI Number</th>
                                         <th scope="col" class="px-2 py-2 font-semibold">Institution</th>
+                                        <th scope="col" class="px-2 py-2 font-semibold">Previous Names</th>
                                         <th scope="col" class="w-36 px-2 py-2 font-semibold">City</th>
                                         <th scope="col" class="w-36 px-2 py-2 font-semibold">Status</th>
                                         <th v-if="isPrevious" scope="col" class="w-40 px-2 py-2 font-semibold">Date De-Designated</th>
@@ -172,12 +173,18 @@ const pageRange = computed(() => {
                                             <Link :href="detailUrl(i)" class="text-[#255a90] hover:underline">{{ i.name }}</Link>
                                             <div v-if="i.street">{{ i.street }}</div>
                                         </td>
+                                        <td class="px-2 py-3">
+                                            <ul v-if="i.previous_names?.length">
+                                                <li v-for="n in i.previous_names" :key="n">{{ n }}</li>
+                                            </ul>
+                                            <span v-else>—</span>
+                                        </td>
                                         <td class="px-2 py-3">{{ i.city || '—' }}</td>
                                         <td class="px-2 py-3">{{ i.status }}</td>
                                         <td v-if="isPrevious" class="whitespace-nowrap px-2 py-3">{{ i.de_designated_date || '—' }}</td>
                                     </tr>
                                     <tr v-if="institutions.data.length === 0">
-                                        <td colspan="4" class="px-2 py-8 text-center text-slate-500">No institutions match your search.</td>
+                                        <td colspan="5" class="px-2 py-8 text-center text-slate-500">No institutions match your search.</td>
                                     </tr>
                                 </tbody>
                             </table>

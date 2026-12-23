@@ -132,6 +132,14 @@ class InstitutionDirectoryPageTest extends TestCase
         $this->get('/institution-directory?q=academy')->assertInertia(fn (AssertableInertia $page) => $page->where('institutions.total', 1));
         $this->get('/institution-directory?q=draft only')->assertInertia(fn (AssertableInertia $page) => $page->where('institutions.total', 0));
         $this->get('/institution-directory?q=ancient')->assertInertia(fn (AssertableInertia $page) => $page->where('institutions.total', 0));
+
+        // The list shows the same names in a column; institutions without any show none.
+        $other = $this->institution('Beta College', 'Designated');
+        $this->get('/institution-directory')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('institutions.data.0.crm_id', $crmId)
+            ->where('institutions.data.0.previous_names', ['Alpha Academy'])
+            ->where('institutions.data.1.crm_id', $other)
+            ->where('institutions.data.1.previous_names', []));
     }
 
     private function institution(string $name, string $status, array $extra = []): string

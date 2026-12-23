@@ -97,6 +97,32 @@ class ApplicationProfileService
     }
 
     /**
+     * Previous operating names to publish for a page of the directory, in one query: names declared on
+     * each institution's most recent submitted application that were used within the last 5 years.
+     *
+     * @param  iterable<string>  $institutionCrmIds
+     * @return array<string, list<string>> institution crm_id => names (most recent first)
+     */
+    public function publicPreviousNamesByInstitution(iterable $institutionCrmIds): array
+    {
+        $ids = collect($institutionCrmIds)->filter()->values()->all();
+        if ($ids === []) {
+            return [];
+        }
+
+        return DB::table('previous_operating_names')
+            ->whereIn('institution_crm_id', $ids)
+            ->where('application_crm_id', '=', $this->latestSubmittedApplicationQuery('previous_operating_names.institution_crm_id', true))
+            ->where(fn ($q) => $q->whereNull('used_to')->orWhere('used_to', '>=', $this->lookbackStart()))
+            ->orderByDesc('used_from')
+            ->get(['institution_crm_id', 'name'])
+            ->groupBy('institution_crm_id')
+            ->map(fn ($rows) => $rows->pluck('name')->map(fn ($n) => trim((string) $n))->filter()
+                ->unique(fn (string $n) => mb_strtolower($n))->values()->all())
+            ->all();
+    }
+
+    /**
      * Previous operating names to publish: those declared on the most recent submitted application
      * that were used within the last 5 years.
      *

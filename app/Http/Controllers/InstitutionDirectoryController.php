@@ -34,21 +34,26 @@ class InstitutionDirectoryController extends Controller
         $filters = $this->filters($request);
         $designated = $filters['status'] === 'designated';
 
-        $institutions = $this->search($filters)
+        $page = $this->search($filters)
             ->orderBy('name')
             ->select(['crm_id', 'dli_number', 'name', 'street1', 'city', 'eqa_status', 'de_designated_date', 'designation_expiry'])
             ->paginate($filters['per_page'])
-            ->withQueryString()
-            ->through(fn (object $i): array => [
-                'crm_id' => $i->crm_id,
-                // DLI numbers are only published for currently designated institutions.
-                'dli_number' => $designated ? $i->dli_number : null,
-                'name' => $i->name,
-                'street' => $this->firstLine($i->street1),
-                'city' => $i->city,
-                'status' => $i->eqa_status,
-                'de_designated_date' => $designated ? null : $this->deDesignatedDate($i),
-            ]);
+            ->withQueryString();
+        $previousNames = Schema::hasTable('previous_operating_names')
+            ? app(ApplicationProfileService::class)->publicPreviousNamesByInstitution($page->getCollection()->pluck('crm_id'))
+            : [];
+
+        $institutions = $page->through(fn (object $i): array => [
+            'crm_id' => $i->crm_id,
+            // DLI numbers are only published for currently designated institutions.
+            'dli_number' => $designated ? $i->dli_number : null,
+            'name' => $i->name,
+            'street' => $this->firstLine($i->street1),
+            'city' => $i->city,
+            'status' => $i->eqa_status,
+            'de_designated_date' => $designated ? null : $this->deDesignatedDate($i),
+            'previous_names' => $previousNames[$i->crm_id] ?? [],
+        ]);
 
         return Inertia::render('Public/InstitutionDirectory', [
             'filters' => $filters,
